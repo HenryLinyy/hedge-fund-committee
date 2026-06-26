@@ -1,101 +1,109 @@
-# Hedge Fund Committee 投研投委會
+<p align="center">
+  <img src="assets/hedge-fund-committee.jpg" alt="Hedge Fund Committee" width="200">
+</p>
 
-> 一個跑在 Hermes One / Claude 之上的 **zh-TW 對沖基金式投資研究委員會** skill。把「研究員 → 多空辯論 → 風險審查 → 交易員 → 投組經理核准 → 出報告」整條決策鏈，用多個 subagent 角色重現在一次對話裡。
+# Hedge Fund Committee
 
-**研究與教育用途，不執行任何交易、不構成投資建議。**
+[English](README.md) · [繁體中文](README.zh-TW.md)
 
----
+**Turn one stock question into a full investment committee — analysts, a bull-vs-bear debate, an independent risk audit, a trader's call, and a portfolio-manager sign-off — all in a single conversation.**
 
-## 這是什麼
+A hedge-fund-style **investment research committee** that runs inside Claude / Hermes One as a skill. Ask "is this worth buying?" and instead of one vague take, it convenes thirteen specialized roles that each do their job, challenge each other, and gate the decision — ending with a PM approval and a written memo.
 
-問「這檔現在能不能買 / 該不該加倉減碼 / 目標價多少」時，與其只丟一段含糊的看法，這個 skill 會召開一個**完整投委會**：每個角色各司其職、彼此挑戰、層層把關，最後由投組經理核准、撰寫員出正式備忘錄。
-
-設計參考使用者自訂的對沖基金投委會規格，輔以 TradingAgents 的 graph 紀律與一層 Portfolio Manager 核准機制——但它是 **Hermes 編排工作流，不是部署 TradingAgents**。
-
-預設輸出語言 **zh-TW**，財經術語與來源名稱保留英文。
+> **Research and education only. It never places trades and is not financial advice.**
 
 ---
 
-## 委員會角色
+## Why this exists
 
-| 代號 | 角色 | 職責 |
+Most "AI stock analysis" hands you a single, confident-sounding opinion with no adversary and no risk discipline. Real desks don't work that way — they argue, audit, size positions, and make someone sign off.
+
+This skill recreates that operating model: a **research layer** builds the facts, a **bull and a bear** fight over them under a moderator, a **risk auditor** and a **trader** turn the debate into a sized call, and a **portfolio manager** approves, adjusts, or rejects it. Only then does the writer produce the memo.
+
+It's modeled on a hedge-fund committee spec, with [TradingAgents](https://github.com/TauricResearch/TradingAgents)-style graph discipline and a Portfolio Manager approval layer on top — but it is a **Hermes orchestration workflow, not a deployment of TradingAgents.**
+
+Default output language is **zh-TW** (the committee deliberates in Traditional Chinese; finance terms and source names stay in English). You can ask in any language.
+
+---
+
+## The committee
+
+| Code | Role | Mandate |
 |---|---|---|
-| **RS** | 研究員 | 公司事實底稿：基本面、新聞催化、競爭格局、管理層、資料充足度評級 |
-| **MA** | 總經分析師 | 利率、通膨、循環、流動性、因子輪動、總經風險 |
-| **FA** | 金融分析師 | 財務、估值、成長、同業比較、樂觀/基準/悲觀三情境 |
-| **TA** | 技術分析師 | 價格結構、進場區、支撐壓力、風控（皆為機率判斷，附失效條件）|
-| **SI** | 情緒與籌碼 | 法人流向、13F、空單、借券成本、選擇權偏度、散戶情緒 |
-| **BULL / BEAR** | 多 / 空頭研究員 | 用同一事實庫建構最強多 / 空方論點，逐點互駁，每輪附信心 1–10 |
-| **MOD** | 辯論主持人 | 控場與狀態：本輪新論點、失效論點、核心分歧、是否續辯 |
-| **RA** | 風險審查員 | 獨立風險矩陣（衝擊 × 機率）、總風險分 1–10 |
-| **CI** | 創意發想者 | 找非共識盲點與長尾情境，恰好 3 個洞察（僅供參考，不可主導決策）|
-| **TRD** | 交易員 | 操作建議、倉位、進場區、停損、獲利目標、決策依據（須回應 RA 風險分）|
-| **PM** | 投組經理 / 投委會主席 | 最終核准：評級、approve/adjust/reject、倉位紀律、覆核觸發條件 |
-| **CW** | 報告撰寫員 | 七章正式備忘錄 + 來源 + 免責聲明 |
+| **RS** | Research Specialist | Company fact base: fundamentals, news & catalysts, competitive landscape, management, **data-sufficiency rating** |
+| **MA** | Macro Analyst | Rates, inflation, cycle, liquidity, factor rotation, macro risk |
+| **FA** | Fundamental Analyst | Financials, valuation, growth, peer comparison, bull / base / bear scenarios |
+| **TA** | Technical Analyst | Price structure, entry zones, support / resistance, risk controls — all probabilistic, with invalidation criteria |
+| **SI** | Sentiment & Institutional Flow | Institutional flow, 13F, short interest, borrow cost, options skew, retail sentiment |
+| **BULL / BEAR** | Bull / Bear Researchers | Strongest long / short case from the *same* fact base; point-by-point rebuttal; confidence 1–10 each round |
+| **MOD** | Debate Facilitator | Runs the debate & shared state: new points, invalidated points, core disagreement, continue? |
+| **RA** | Risk Auditor | Independent risk matrix (impact × probability), total risk score 1–10 |
+| **CI** | Creative Insight | Non-consensus blind spots & long-tail scenarios — exactly 3 insights, reference-only, never drives the call |
+| **TRD** | Trader | Call, position size, entry zone, stop, profit target, rationale — must answer RA's risk score |
+| **PM** | Portfolio Manager / IC Chair | Final approval: rating, approve / adjust / reject, sizing discipline, review triggers |
+| **CW** | Chief Writer | Seven-chapter memo + sources + disclaimer |
 
 ---
 
-## 兩種模式
+## Two modes
 
-### Full Committee Mode（買賣決策預設）
-觸發詞：`值不值得買`、`現在能買嗎`、`該不該加倉/減碼/清倉`、`目標價多少`、`Buy/Sell/Hold/Avoid`、`多標的哪個比較值得買`。
+### Full Committee Mode — default for any buy/sell decision
+Triggered by intent like *"is it worth buying", "can I buy now", "should I add / trim / exit", "what's the target price", "buy / sell / hold / avoid", "which of these is the better buy"*.
 
 ```yaml
 research_roles: [RS, MA, FA, TA, SI]
-debate_rounds: 3          # 最多 5
+debate_rounds: 3          # up to 5
 decision_order: [RA, CI, TRD, PM]
 report_role: CW
 trade_execution: false
 ```
 
-### Fast Scan Mode（僅在明確要求時）
-觸發詞：`快速看`、`quick scan`、`先簡短`、`不用完整辯論`。產出會標注 `⚠️ 快速掃描，未執行完整投委會流程`。
-
-> 使用者問的是買賣決策時，**絕不**靜默改用快速掃描。
+### Fast Scan Mode — only when explicitly asked
+Triggered only by phrases like *"quick scan", "keep it short", "skip the full debate"*. Output is labeled as a quick scan — and is **never silently substituted** for a real buy/sell question.
 
 ---
 
-## 工作流程
+## Workflow
 
 ```text
-Phase 0  解析 ticker 身分（先查即時來源）
-Phase 1  RS 建立事實底稿 + 資料充足度評級
-Phase 2  MA / FA / TA / SI 平行分析
-Phase 3  MOD 彙整共享知識庫
-Phase 4  BULL / BEAR 辯論（預設 3 輪，最多 5）
-Phase 5  RA 風險審查 → CI 盲點洞察 → TRD 操作建議 → PM 核准
-Phase 6  CW 出七章正式報告（或階段摘要）
+Phase 0  Resolve ticker identity from live sources
+Phase 1  RS builds the fact base + data-sufficiency rating
+Phase 2  MA / FA / TA / SI analyze in parallel
+Phase 3  MOD assembles the shared knowledge base
+Phase 4  BULL / BEAR debate (3 rounds default, 5 max)
+Phase 5  RA risk audit → CI blind spots → TRD call → PM approval
+Phase 6  CW writes the seven-chapter memo (or a stage summary)
 ```
 
-多標的（2–3 檔）會做逐檔事實庫與並排比較，最後說明為何選定標的勝過其他、未選標的怎麼處理。超過 3 檔會請使用者縮小範圍或批次處理。
+For **2–3 tickers**, it builds a per-ticker fact base and side-by-side tables, then says why the chosen name beats the alternatives and what to do with the rest. More than three? It asks you to narrow scope or batch.
 
 ---
 
-## 怎麼用
+## How to use
 
-這是一個 Claude / Hermes **skill**。放進你的 skills 目錄後，直接用自然語言觸發即可，例如：
+This is a Claude / Hermes **skill**. Drop it into your skills directory and trigger it in natural language:
 
 ```
-幫我看 NVDA 現在值不值得買
-比較 TSM 跟 ASML 哪個比較值得加倉
-出報告
+Is NVDA worth buying right now?
+Compare TSM vs ASML — which is the better add?
+Write the report
 ```
 
-skill 會自行依角色召開投委會、把關各階段 gate，最後問你要不要出完整報告。
+The skill convenes the committee by role, enforces each stage gate, and asks whether you want the full memo at the end.
 
 ---
 
-## 來源與紀律
+## Sources & discipline
 
-- 數字（營收、EPS、FCF、估值、籌碼、空單…）一律須有**附日期的來源**或明確計算，禁止杜撰。
-- 來源階層：官方申報 / 財報 > 主要財經數據商 > 主流財經媒體 > 產業媒體 > 社群（僅情緒、不可作為事實唯一依據）。
-- 詳見 [`references/source_policy.md`](references/source_policy.md) 與 [`references/workflow.md`](references/workflow.md)。
+- Every number (revenue, EPS, FCF, valuation, flows, short interest…) needs a **dated source** or an explicit calculation — never fabricated.
+- Source hierarchy: official filings / financials > major market-data providers > major financial media > sector media > social (sentiment only, never the sole basis for a fact).
+- See [`references/source_policy.md`](references/source_policy.md) and [`references/workflow.md`](references/workflow.md).
 
 ---
 
-## ⚠️ 免責聲明
+## ⚠️ Disclaimer
 
-本工具僅供**投資研究與教育用途**，不執行交易、不構成投資建議或要約。所有結論為機率性判斷，請自行查證並承擔投資決策責任。
+This tool is for **investment research and education only**. It does not execute trades and does not constitute investment advice or an offer. All conclusions are probabilistic — verify independently and own your decisions.
 
 ## License
 
